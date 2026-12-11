@@ -1,0 +1,46 @@
+
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: cleanup
+spec:
+  description: Clean the source workspace before running the pipeline.
+  workspaces:
+    - name: source
+  steps:
+    - name: cleanup
+      image: alpine:3.19
+      script: |
+        #!/bin/sh
+        echo "Starting workspace cleanup..."
+        find /workspace/source -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        echo "Workspace cleanup completed."
+
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: nose
+spec:
+  description: Install dependencies and run unit tests using Nose.
+  workspaces:
+    - name: source
+  steps:
+    - name: run-nose-tests
+      image: python:3.10-slim
+      workingDir: /workspace/source
+      script: |
+        #!/bin/sh
+        set -e
+        echo "Installing dependencies..."
+        python -m pip install --upgrade pip
+        pip install flake8 nose
+
+        if [ -f requirements.txt ]; then
+          pip install -r requirements.txt
+        fi
+
+        echo "Running unit tests with Nose..."
+        nosetests
+  workspaces:
+    - name: source
